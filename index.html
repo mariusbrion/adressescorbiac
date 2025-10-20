@@ -4,10 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Carte Interactive Simple</title>
-    <!-- CSS de Leaflet -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <!-- JavaScript de Leaflet -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- CSS de Leaflet --><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- JavaScript de Leaflet --><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <style>
         /* Style pour que la carte prenne toute la page */
         html, body, #map {
@@ -20,12 +18,10 @@
     </style>
 </head>
 <body>
-    <!-- L'élément div qui contiendra la carte -->
-    <div id="map"></div>
+    <!-- L'élément div qui contiendra la carte --><div id="map"></div>
 
     <script>
         // 1. Initialisation de la carte
-        // On centre la carte sur une position approximative (à ajuster si besoin)
         const map = L.map('map').setView([44.87, -0.71], 14);
 
         // 2. Ajout du fond de carte "Voyager" de CARTO
@@ -36,7 +32,6 @@
         }).addTo(map);
 
         // 3. Création des "panes" pour gérer l'ordre d'affichage des couches
-        // Un z-index plus élevé s'affiche au-dessus d'un z-index plus bas.
         map.createPane('couchesDeBasePane');
         map.getPane('couchesDeBasePane').style.zIndex = 410; // Couches du dessous
 
@@ -46,12 +41,13 @@
         // 4. Initialisation du contrôle des couches
         const overlayLayers = {};
         const layerControl = L.control.layers(null, overlayLayers, { 
-            collapsed: false, // Le contrôle n'est pas replié
+            collapsed: false, 
             position: 'topright' 
         }).addTo(map);
 
         // 5. Fonction pour charger et ajouter une couche GeoJSON
-        function chargerCoucheGeoJSON(url, nom, style, nomPane) {
+        // Ajout d'un paramètre 'pointStyle' pour définir le style des points si la couche contient des points
+        function chargerCoucheGeoJSON(url, nom, styleLigne, pointStyle, nomPane) {
             fetch(url)
                 .then(response => {
                     if (!response.ok) {
@@ -60,34 +56,78 @@
                     return response.json();
                 })
                 .then(data => {
-                    const couche = L.geoJSON(data, {
-                        style: style,
-                        pane: nomPane // On assigne la couche au bon "pane"
-                    });
+                    const options = {
+                        pane: nomPane,
+                        style: styleLigne // Style pour les polygones/lignes
+                    };
+
+                    // Si pointStyle est défini, cela signifie que nous voulons des cercles pour les points
+                    if (pointStyle) {
+                        options.pointToLayer = function (feature, latlng) {
+                            return L.circleMarker(latlng, pointStyle);
+                        };
+                    }
+
+                    const couche = L.geoJSON(data, options);
                     
-                    // On ajoute la couche au contrôle pour pouvoir l'activer/désactiver
                     layerControl.addOverlay(couche, nom);
-                    
-                    // On ajoute la couche à la carte par défaut
                     couche.addTo(map);
                 })
                 .catch(error => {
                     console.error(`Erreur pour la couche "${nom}":`, error);
-                    // Affiche une alerte simple sur la page si une couche ne charge pas
                     alert(`Attention : la couche "${nom}" (${url}) n'a pas pu être chargée. Vérifiez que le fichier existe et que son nom est correct.`);
                 });
         }
 
         // 6. Chargement de toutes les couches
+
+        // Définition de styles de points pour les couches concernées
+        const stylePointMaternelle = {
+            radius: 6,
+            fillColor: '#ff7800', // Orange
+            color: '#000',
+            weight: 1,
+            opacity: 1,
+            fillOpacity: 0.8
+        };
+
+        const stylePointElementaire = {
+            radius: 6,
+            fillColor: '#2ca25f', // Vert
+            color: '#000',
+            weight: 1,
+            opacity: 1,
+            fillOpacity: 0.8
+        };
+
+        const stylePointMaternelleCorbiac = {
+            radius: 8, // Un peu plus grand pour Corbiac
+            fillColor: '#e31a1c', // Rouge
+            color: '#000',
+            weight: 1,
+            opacity: 1,
+            fillOpacity: 0.8
+        };
+
+        const stylePointElementaireCorbiac = {
+            radius: 8, // Un peu plus grand pour Corbiac
+            fillColor: '#1f78b4', // Bleu
+            color: '#000',
+            weight: 1,
+            opacity: 1,
+            fillOpacity: 0.8
+        };
         
         // Couches de base (qui seront en dessous)
-        chargerCoucheGeoJSON('maternelle.geojson', 'Maternelle', { color: '#ff7800', weight: 2 }, 'couchesDeBasePane');
-        chargerCoucheGeoJSON('elementaire.geojson', 'Élémentaire', { color: '#2ca25f', weight: 2 }, 'couchesDeBasePane');
-        chargerCoucheGeoJSON('nitinéraires.geojson', 'Itinéraires', { color: '#555555', weight: 3, dashArray: '5, 5' }, 'couchesDeBasePane');
+        // Les couches maternelle et elementaire sont des points, on leur passe le style de point
+        chargerCoucheGeoJSON('maternelle.geojson', 'Maternelle', null, stylePointMaternelle, 'couchesDeBasePane');
+        chargerCoucheGeoJSON('elementaire.geojson', 'Élémentaire', null, stylePointElementaire, 'couchesDeBasePane');
+        chargerCoucheGeoJSON('nitinéraires.geojson', 'Itinéraires', { color: '#555555', weight: 3, dashArray: '5, 5' }, null, 'couchesDeBasePane');
 
         // Couches "Corbiac" (qui seront au-dessus)
-        chargerCoucheGeoJSON('maternellecorbiac.geojson', 'Maternelle Corbiac', { color: '#e31a1c', weight: 4 }, 'couchesCorbiacPane');
-        chargerCoucheGeoJSON('elementairecorbiac.geojson', 'Élémentaire Corbiac', { color: '#1f78b4', weight: 4 }, 'couchesCorbiacPane');
+        // Les couches maternellecorbiac et elementairecorbiac sont des points, on leur passe le style de point
+        chargerCoucheGeoJSON('maternellecorbiac.geojson', 'Maternelle Corbiac', null, stylePointMaternelleCorbiac, 'couchesCorbiacPane');
+        chargerCoucheGeoJSON('elementairecorbiac.geojson', 'Élémentaire Corbiac', null, stylePointElementaireCorbiac, 'couchesCorbiacPane');
 
     </script>
 </body>
